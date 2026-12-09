@@ -1,0 +1,8 @@
+{
+  "name": "Prime Ways Travel",
+  "description": "International travel agency platform specializing in flight bookings, global visa consultancy, Umrah packages, hotel reservations, and team operations management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

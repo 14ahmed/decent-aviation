@@ -1,0 +1,370 @@
+import React, { useEffect, useRef, useState } from 'react';
+import gsap from 'gsap';
+import { ArrowRight, CheckCircle2, ClipboardCheck, Clock, Compass, Plane, ShieldAlert } from 'lucide-react';
+import { SeoHead } from '../features/seo/SeoHead.tsx';
+import { AeoFaqSection } from '../features/seo/AeoFaqSection.tsx';
+import { CONCIERGE_HERO_IMAGES, EditorialHeroBackdrop } from '../components/ScenicArtwork.tsx';
+import { UniversalBookingWidget } from '../features/booking/UniversalBookingWidget.tsx';
+import { CorridorRouteMap, type CorridorRouteItem } from '../features/destinations/CorridorRouteMap.tsx';
+import { BlurFade } from '../shared/ui/magic-ui.tsx';
+import { SplitText, SpotlightCard } from '../shared/ui/react-bits.tsx';
+import { useBookingWidget } from '../features/booking/BookingWidgetContext.tsx';
+import { useCurrency } from '../context/CurrencyContext.tsx';
+import { useSmoothScroll } from '../components/SmoothScrollProvider.tsx';
+
+const FLIGHT_FAQS = [
+  {
+    question: 'Can Decent Aviation quote multi-city and open-jaw international flights?',
+    answer:
+      'Yes. Our flight desk structures multi-city and open-jaw routes across airline alliances so you can land in one city and depart from another without backtracking.',
+  },
+  {
+    question: 'Do flight quotes show real baggage allowances and change penalties before payment?',
+    answer:
+      'Yes. Every quotation itemizes checked baggage weight, cabin class restrictions, and carrier change or cancellation rules prior to ticketing.',
+  },
+  {
+    question: 'Can I reserve family group seats or corporate travel itineraries across international and domestic airports?',
+    answer:
+      'Yes. Search across 6,074 international and domestic IATA airports in the booking widget or submit corporate and group requirements directly to our Flight Desk.',
+  },
+  {
+    question: 'Are flight fares fabricated or locked without airline confirmation?',
+    answer:
+      'Never. Every schedule and fare is verified directly against live carrier inventory before issuing a confirmed PNR and ticket reference.',
+  },
+];
+
+const CABIN_COMPARISON = [
+  {
+    cabin: 'Economy Class',
+    baseReturnUsd: 790,
+    baggage: '20–30 kg checked · 7 kg cabin',
+    seating: 'Standard ergonomic seat & meal service',
+    flexibility: 'Light / Classic / Flex tiers itemized per airline',
+    bestFor: 'Value-conscious solo travellers, students & flexible holidays',
+  },
+  {
+    cabin: 'Premium Economy',
+    baseReturnUsd: 1390,
+    baggage: '32–40 kg checked · Priority bag drop',
+    seating: 'Wider pitch, footrest & upgraded dining',
+    flexibility: 'Moderate date-change penalties; seat selection options',
+    bestFor: 'Long-haul family journeys seeking daytime comfort',
+  },
+  {
+    cabin: 'Business Class',
+    baseReturnUsd: 3150,
+    baggage: '40 kg–2×32 kg checked · Fast-track security',
+    seating: '180° lie-flat suite & worldwide lounge access',
+    flexibility: 'Refundable & multi-city friendly fare families',
+    bestFor: 'Corporate travel, Umrah elders & overnight intercontinental legs',
+  },
+  {
+    cabin: 'First Class Suites',
+    baseReturnUsd: 6650,
+    baggage: '50 kg+ allowance · Chauffeur transfer (select carriers)',
+    seating: 'Private enclosed cabin suite & dine-on-demand',
+    flexibility: 'Highest schedule flexibility & dedicated concierge desk',
+    bestFor: 'Private executive schedules & bespoke flagship routes',
+  },
+];
+
+const POPULAR_CORRIDORS: CorridorRouteItem[] = [
+  { id: 'dxb-lhr', from: 'Dubai (DXB)', to: 'London Heathrow (LHR)', fromCode: 'DXB', toCode: 'LHR', baseUsd: 680, duration: '~7h 30m non-stop', note: 'Multiple daily wide-body services' },
+  { id: 'lhr-jfk', from: 'London Heathrow (LHR)', to: 'New York (JFK)', fromCode: 'LHR', toCode: 'JFK', baseUsd: 740, duration: '~7h 50m non-stop', note: 'Transatlantic daytime & evening banks' },
+  { id: 'dxb-jed', from: 'Dubai (DXB)', to: 'Jeddah (JED)', fromCode: 'DXB', toCode: 'JED', baseUsd: 390, duration: '~3h 05m non-stop', note: 'Direct Umrah & Haramain rail gateway' },
+  { id: 'sin-syd', from: 'Singapore (SIN)', to: 'Sydney (SYD)', fromCode: 'SIN', toCode: 'SYD', baseUsd: 820, duration: '~7h 45m non-stop', note: 'Overnight & morning Asia-Pacific links' },
+  { id: 'ist-kul', from: 'Istanbul (IST)', to: 'Kuala Lumpur (KUL)', fromCode: 'IST', toCode: 'KUL', baseUsd: 860, duration: '~10h 30m non-stop', note: 'Year-round twin-hub connectivity' },
+  { id: 'dxb-nrt', from: 'Dubai (DXB)', to: 'Tokyo Narita (NRT)', fromCode: 'DXB', toCode: 'NRT', baseUsd: 940, duration: '~9h 50m non-stop', note: 'Direct East Asia long-haul corridor' },
+];
+
+export function FlightsPage() {
+  const { setActiveTab, setFlights } = useBookingWidget();
+  const { currency, formatPrice } = useCurrency();
+  const { scrollToTop } = useSmoothScroll();
+  const [hoveredCorridorId, setHoveredCorridorId] = useState<string | null>(null);
+  const pageRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setActiveTab('flights');
+  }, [setActiveTab]);
+
+  useEffect(() => {
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced || !pageRef.current) return;
+
+    const ctx = gsap.context(() => {
+      gsap.from('.flights-hero-stagger', {
+        y: 10,
+        opacity: 0,
+        duration: 0.38,
+        stagger: 0.06,
+        ease: 'power2.out',
+        clearProps: 'transform,opacity',
+      });
+    }, pageRef);
+
+    return () => ctx.revert();
+  }, []);
+
+  const handleSelectCorridor = (corridor: CorridorRouteItem) => {
+    setFlights((prev) => ({
+      ...prev,
+      from: corridor.from,
+      to: corridor.to,
+    }));
+    scrollToTop();
+  };
+
+  const serviceCategories = [
+    'International flight bookings',
+    'Domestic flight bookings',
+    'One-way tickets',
+    'Return tickets',
+    'Multi-city & open-jaw flights',
+    'Business class cabins',
+    'First class suites',
+    'Family group reservations',
+    'Corporate travel accounts',
+    'Student fare assistance',
+    'Emergency rebooking support',
+    'Airline ticket changes & cancellations (subject to fare rules)',
+  ];
+
+  const workflowSteps = [
+    { step: '01', title: 'Unique Enquiry ID', desc: 'Instant DAV reference generated upon quote submission.' },
+    { step: '02', title: 'Itinerary Logged', desc: 'Your route, cabin class, and passenger details are saved securely.' },
+    { step: '03', title: 'Client Confirmation', desc: 'Receive immediate confirmation plus direct WhatsApp follow-up.' },
+    { step: '04', title: 'Specialist Assignment', desc: 'Routed to a dedicated Flight Specialist in our Operations Desk.' },
+    { step: '05', title: 'Verified Quotation', desc: 'We check live carrier schedules, baggage allowances, and fare rules.' },
+    { step: '06', title: 'Ticketing & Receipt', desc: 'Confirmed PNR, ticket record, and payment receipt tracked transparently.' },
+  ];
+
+  return (
+    <div ref={pageRef}>
+      <SeoHead
+        title="International & Domestic Flights | Decent Aviation"
+        description="Your trusted flight specialists for one-way, return, multi-city, business class, domestic, group, and corporate travel quotes across 6,074+ airports."
+        canonicalPath="/flight-booking"
+        breadcrumbs={[
+          { name: 'Home', path: '/' },
+          { name: 'Flight Booking', path: '/flight-booking' },
+        ]}
+        serviceSchema={{
+          name: 'International & Domestic Flight Ticketing',
+          serviceType: 'Airline Flight Reservation & Multi-City Routing',
+          description:
+            'Dedicated GDS flight quoting, airline comparisons, family/group seating, and corporate ticketing across 6,074+ international and domestic airports.',
+        }}
+        howTo={{
+          name: 'How to Request and Confirm a Flight Quote with Decent Aviation',
+          description: 'Step-by-step verified flight enquiry and ticketing process.',
+          steps: workflowSteps.map((s) => ({ name: s.title, text: s.desc })),
+        }}
+        faqs={FLIGHT_FAQS}
+      />
+
+      {/* Photographic Business Cabin Hero */}
+      <section className="relative z-20 bg-[#0D1822] text-white pt-[5.5rem] sm:pt-[6.25rem] md:pt-[7.75rem] lg:pt-[8rem] pb-8 sm:pb-10 lg:pb-12 overflow-x-clip">
+        <EditorialHeroBackdrop
+          imageSrc={CONCIERGE_HERO_IMAGES.flights}
+          alt="Luxury business class aircraft cabin seat overlooking sunlit clouds"
+          scrimClass="from-[#0D1822]/92 via-[#121F2C]/82 to-[#162636]/62"
+        />
+
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+          <div className="lg:col-span-6 space-y-5">
+            <div className="flights-hero-stagger text-xs font-semibold text-[#DEC17E]">
+              International Aviation Desk
+            </div>
+            <h1 className="flights-hero-stagger text-3xl sm:text-4xl lg:text-[2.75rem] font-semibold tracking-tight leading-[1.12]">
+              <SplitText text="International Flight Booking Made Simple" />
+            </h1>
+            <p data-speakable="true" className="flights-hero-stagger text-sm sm:text-base text-slate-200 leading-relaxed">
+              Submit your origin, destination, travel dates, cabin class, and passenger count to receive a verified
+              fare quote—never fabricated availability or surprise penalties.
+            </p>
+            <div className="flights-hero-stagger p-4 rounded-2xl bg-[#0D1822]/70 backdrop-blur-sm border border-white/15 text-xs text-slate-200 space-y-1.5">
+              <div className="font-semibold text-[#DEC17E] flex items-center gap-1.5">
+                <ShieldAlert className="w-4 h-4 shrink-0" />
+                <span>Transparent Fare &amp; Inventory Policy</span>
+              </div>
+              <p className="leading-relaxed">
+                Live airline pricing and seat inventory are confirmed directly with carriers at quotation time.
+                Ticket changes and cancellations remain subject to applicable airline fare rules.
+              </p>
+            </div>
+          </div>
+
+          <div className="lg:col-span-6 relative z-10">
+            <UniversalBookingWidget mode="inline" />
+          </div>
+        </div>
+      </section>
+
+      {/* Cabin Class Comparison */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-16 pb-12">
+        <div className="max-w-2xl mb-8">
+          <div className="text-xs font-semibold text-[#8F6D25] mb-1.5">Cabin Standards</div>
+          <h2 className="text-2xl sm:text-3xl font-semibold text-[#162636]">
+            Compare Cabin Classes &amp; Fare Flexibility
+          </h2>
+          <p className="text-sm text-slate-600 mt-1.5">
+            Select your preferred cabin in the flight quote form above—our specialists verify exact carrier fare rules
+            before ticketing.
+          </p>
+        </div>
+
+        <BlurFade>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+            {CABIN_COMPARISON.map((row) => (
+              <SpotlightCard
+                key={row.cabin}
+                className="p-6 space-y-5 hover:border-[#B68F3E]"
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-lg font-semibold text-[#162636]">{row.cabin}</h3>
+                    <span className="font-mono text-xs font-bold text-[#8F6D25] tabular-nums whitespace-nowrap">
+                      From {formatPrice(row.baseReturnUsd)}
+                    </span>
+                  </div>
+                  <dl className="space-y-2.5 text-xs pt-2 border-t border-slate-100">
+                    <div>
+                      <dt className="font-semibold text-[#162636]">Baggage Benchmark</dt>
+                      <dd className="text-slate-600 mt-0.5 tabular-nums">{row.baggage}</dd>
+                    </div>
+                    <div>
+                      <dt className="font-semibold text-[#162636]">Onboard &amp; Airport</dt>
+                      <dd className="text-slate-600 mt-0.5">{row.seating}</dd>
+                    </div>
+                    <div>
+                      <dt className="font-semibold text-[#162636]">Fare Conditions</dt>
+                      <dd className="text-slate-600 mt-0.5">{row.flexibility}</dd>
+                    </div>
+                  </dl>
+                </div>
+                <div className="pt-3 border-t border-slate-100 text-xs text-slate-500">
+                  <strong className="text-[#162636]">Ideal for:</strong> {row.bestFor}
+                </div>
+              </SpotlightCard>
+            ))}
+          </div>
+        </BlurFade>
+      </section>
+
+      {/* Popular International Corridors Quick-Select */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 pb-14">
+        <div className="bg-white border border-slate-200/90 rounded-2xl p-6 sm:p-8 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-slate-100 pb-4">
+            <div>
+              <div className="text-xs font-semibold text-[#8F6D25]">Key Airline Trunk Routes</div>
+              <h2 className="text-xl sm:text-2xl font-semibold text-[#162636] mt-0.5">
+                Popular Global Corridors — One-Click Route Fill
+              </h2>
+            </div>
+            <span className="text-xs text-slate-500">Select any corridor to pre-fill the quote desk above</span>
+          </div>
+
+          <CorridorRouteMap
+            corridors={POPULAR_CORRIDORS}
+            activeId={hoveredCorridorId}
+            onHover={setHoveredCorridorId}
+            onSelect={handleSelectCorridor}
+          />
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {POPULAR_CORRIDORS.map((corridor) => {
+              const isHighlighted = hoveredCorridorId === corridor.id;
+              return (
+                <button
+                  key={corridor.id}
+                  type="button"
+                  onMouseEnter={() => setHoveredCorridorId(corridor.id)}
+                  onMouseLeave={() => setHoveredCorridorId(null)}
+                  onClick={() => handleSelectCorridor(corridor)}
+                  className={`text-left p-4 rounded-xl bg-[#FAF9F6] border transition-colors space-y-1.5 group ${
+                    isHighlighted ? 'border-[#B68F3E] bg-white' : 'border-slate-200/90 hover:border-[#B68F3E]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 text-sm font-semibold text-[#162636]">
+                    <span className="truncate">{corridor.from} → {corridor.to}</span>
+                    <ArrowRight className="w-3.5 h-3.5 text-[#8F6D25] shrink-0 group-hover:translate-x-0.5 transition-transform" />
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-xs font-mono tabular-nums">
+                    <span className="text-[#8F6D25]">{corridor.duration}</span>
+                    <span className="font-bold text-[#162636]">From {formatPrice(corridor.baseUsd)} ({currency})</span>
+                  </div>
+                  <div className="text-xs text-slate-500">{corridor.note}</div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* Flight Categories */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 pb-16">
+        <div className="max-w-2xl mb-8">
+          <h2 className="text-2xl sm:text-3xl font-semibold text-[#162636]">Flight Services We Cover</h2>
+          <p className="text-sm text-slate-600 mt-1.5">
+            Tailored routing support for leisure, corporate, student, and family itineraries worldwide.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          {serviceCategories.map((cat) => (
+            <div
+              key={cat}
+              className="bg-white border border-slate-200/90 rounded-xl p-4 flex items-start gap-3"
+            >
+              <Plane className="w-4 h-4 text-[#8F6D25] shrink-0 mt-0.5" />
+              <span className="text-sm font-medium text-[#162332]">{cat}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Workflow */}
+      <section className="bg-white border-t border-slate-200/80 py-16">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+          <div className="max-w-2xl mb-10">
+            <div className="text-xs font-semibold text-[#8F6D25] mb-1">Enquiry Workflow</div>
+            <h2 className="text-2xl sm:text-3xl font-semibold text-[#162636]">
+              How Our Flight Enquiry &amp; Ticketing System Works
+            </h2>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {workflowSteps.map((s) => (
+              <div key={s.step} className="p-5 rounded-2xl bg-[#FAF9F6] border border-slate-200/90 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-xs font-bold text-[#8F6D25] tabular-nums">{s.step}</span>
+                  {s.step === '01' ? (
+                    <ClipboardCheck className="w-4 h-4 text-[#162636]" />
+                  ) : s.step === '05' ? (
+                    <Clock className="w-4 h-4 text-[#162636]" />
+                  ) : s.step === '04' ? (
+                    <Compass className="w-4 h-4 text-[#162636]" />
+                  ) : (
+                    <CheckCircle2 className="w-4 h-4 text-[#162636]" />
+                  )}
+                </div>
+                <h3 className="text-base font-semibold text-[#162636]">{s.title}</h3>
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{s.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <AeoFaqSection
+        heading="Flight Booking & Ticketing FAQs"
+        subtitle="Answers on multi-city routing, baggage verification, and group flight requests."
+        faqs={FLIGHT_FAQS}
+      />
+    </div>
+  );
+}
